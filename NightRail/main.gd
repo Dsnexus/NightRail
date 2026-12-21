@@ -866,6 +866,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 	var sc=SIDE[side_idx]
 	var cen=r.get_center()-Vector2(0,14)
 	var lx=r.position.x;var rx=r.end.x;var ty=r.position.y;var by=r.end.y
+	var top=ty+12.0 # 特效上边界：收在卡片内，避免压住界面标题与相邻卡面
 	# Each of the 5 characters manifests a COMPLETELY UNIQUE 3-stage effect anchored to the character inside the card:
 	# Phase 1 (0..13): 准备爆发  |  Phase 2 (14..35): 爆发  |  Phase 3 (36..63 -> steady): 爆发结束与常驻气场
 	match id:
@@ -881,18 +882,23 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var pts=PackedVector2Array()
 					for s in 14:
 						var f=float(s)/13.0
-						var sy=lerpf(by-18.0,ty+24.0,f*minf(1.0,u*1.35))
-						var sw=(r.size.x*0.46)*(1.0-p*0.42)*sin(f*PI*0.95+0.15)
-						var sx=cen.x+sin(f*PI*3.4-float(t)*0.55+float(rib)*PI)*sw
+						# 只在小腹到胸口之间缠绕，两端收窄，避免糊住脸和头发
+						var sy=lerpf(by-16.0,cen.y+26.0,f*minf(1.0,u*1.5))
+						var taper=sin(f*PI)
+						var sw=(r.size.x*0.29)*(1.0-p*0.34)*taper
+						var sx=cen.x+sin(f*PI*2.6-float(t)*0.62+float(rib)*PI)*sw
 						pts.append(Vector2(sx,sy))
 					var rc=Color("3be6ff") if rib==0 else Color("ff3428")
 					for s in 13:
-						draw_line(pts[s],pts[s+1],alpha(rc,(0.38+0.58*p)*sin(float(s)/13.0*PI)),3.2+3.5*p)
+						var a_rib=(0.34+0.6*p)*sin(float(s)/13.0*PI)
+						draw_line(pts[s],pts[s+1],alpha(rc,a_rib*0.28),7.0+7.0*p)
+						draw_line(pts[s],pts[s+1],alpha(rc,a_rib),2.4+2.6*p)
 				# Creeping dark-crimson spatial fracture cracks pulling inward
 				for j in 6:
 					var ang=TAU*j/6.0+0.4
 					var dv=Vector2.from_angle(ang)
-					var p0=fist_p+dv*(138.0*(1.0-p*0.52))
+					if dv.y<-0.35:continue # 裂纹只向两侧与下方蔓延，不爬上脸
+					var p0=fist_p+dv*(104.0*(1.0-p*0.52))
 					var p1=fist_p+dv*(22.0+32.0*(1.0-p))
 					lightning_bolt(p0,p1,alpha(Color("ff1630"),0.45+0.52*p),alpha(Color("08020c"),0.85*p),4.0+3.5*p,float(t)*0.3+j*3.7,4,14.0)
 				# Fierce golden-red eye glint before Black Flash ignition
@@ -919,7 +925,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var ang=TAU*j/14.0+0.22+sin(float(j)*4.1)*0.14
 					var dv=Vector2.from_angle(ang)
 					var dist=62.0+128.0*e_out+fmod(float(j)*19.0,26.0)
-					var sp=cen+Vector2(dv.x*dist*0.86,maxf(88.0-cen.y,dv.y*dist*1.04))
+					var sp=cen+Vector2(dv.x*dist*0.86,maxf(top-cen.y,dv.y*dist*1.04))
 					var perp=dv.orthogonal()
 					var slen=(28.0+fmod(float(j)*13.0,18.0))*fa
 					var swid=(11.0+float(j%3)*4.0)*fa
@@ -932,7 +938,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var ang=TAU*j/7.0-0.35
 					var dv=Vector2.from_angle(ang)
 					var p0=fist_p+dv*26.0
-					var p1=cen+Vector2(dv.x*(138.0+72.0*e_out),maxf(88.0-cen.y,dv.y*(158.0+68.0*e_out)))
+					var p1=cen+Vector2(dv.x*(138.0+72.0*e_out),maxf(top-cen.y,dv.y*(158.0+68.0*e_out)))
 					lightning_bolt(p0,p1,alpha(Color("ff1630"),fa),alpha(Color("06020b"),fa),9.0*fa+1.8,dt*0.28+j*6.1,6,24.0*fa+6.0)
 				# Delayed Divergent Fist cyan double-beat impact crescent (dt=4..20)!
 				if dt>=4.0:
@@ -1020,7 +1026,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 				var sh_a=sin(minf(1.0,u*1.25)*PI)*0.82
 				if sh_a>0.03:
 					var wolf_p=Vector2(lx-14.0-22.0*e_out,by-95.0-24.0*e_out)
-					var nue_p=Vector2(rx+12.0+20.0*e_out,maxf(108.0,ty+36.0-18.0*e_out))
+					var nue_p=Vector2(rx+12.0+20.0*e_out,maxf(top+8.0,ty+36.0-18.0*e_out))
 					art(0,wolf_p,152,110,-1,0.12,sh_a,Color(0.32,1.0,0.75,1.0))
 					art(1,nue_p,154,132,1,-0.16,sh_a,Color(0.38,1.0,0.78,1.0))
 				# 14 sharp black-emerald shadow feathers scattering upward into the night air
@@ -1060,18 +1066,24 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 			if t<14:
 				var u=float(t)/14.0
 				var p=u*u
-				# Taut crimson cursed threads snapping cleanly across card corners one by one
-				var thread_pairs=[
-					[Vector2(lx-12,ty+36),Vector2(rx+12,by-64)],
-					[Vector2(rx+12,ty+42),Vector2(lx-12,by-58)],
-					[Vector2(lx-10,cen.y-38),Vector2(rx+10,cen.y+28)],
-					[Vector2(lx+36,ty-6),Vector2(rx-32,by+6)],
-					[Vector2(rx-34,ty-6),Vector2(lx+32,by+6)]]
-				var show_n=clampi(int(t/2)+1,1,thread_pairs.size())
+				# 红线沿卡片四边渐次缝合，形成锁阵边框（贴边而不糊脸）
+				var stitch_sides=[
+					[Vector2(lx+14,ty+15),Vector2(rx-14,ty+15)],
+					[Vector2(rx-15,ty+14),Vector2(rx-15,by-7)],
+					[Vector2(rx-14,by-6),Vector2(lx+14,by-6)],
+					[Vector2(lx+15,by-7),Vector2(lx+15,ty+14)]]
+				var show_n=clampi(int(t/3)+1,1,stitch_sides.size())
 				for ti in show_n:
-					var pa=thread_pairs[ti][0];var pb=thread_pairs[ti][1]
-					var prog=clampf((float(t)-float(ti)*2.0)/3.5,0.0,1.0)
-					draw_line(pa,pa.lerp(pb,prog),alpha(crimson,0.52+0.42*p),2.2)
+					var pa=stitch_sides[ti][0];var pb=stitch_sides[ti][1]
+					var prog=clampf((float(t)-float(ti)*3.0)/4.0,0.0,1.0)
+					var dir=(pb-pa).normalized()
+					var run=(pb-pa).length()*prog
+					var d=0.0
+					while d<run:
+						var e=minf(d+11.0,run)
+						draw_line(pa+dir*d,pa+dir*e,alpha(crimson,0.52+0.44*p),3.4)
+						draw_line(pa+dir*d,pa+dir*e,alpha(Color("ffe0e6"),0.24+0.24*p),1.2)
+						d=e+7.0
 				# Shrinking rotating golden hexagram locking onto her portrait
 				var hr=132.0*(1.0-p*0.42)
 				var hpts=PackedVector2Array()
@@ -1083,7 +1095,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var ang=TAU*j/3.0-PI*0.5+u*1.1
 					var dv=Vector2.from_angle(ang)
 					var np=cen+dv*(88.0+26.0*p)
-					np.y=maxf(96.0,np.y)
+					np.y=maxf(top+4.0,np.y)
 					art(2,np,54,68,1,ang+PI*0.5,0.65+0.35*p)
 					star_spark(np,16.0*p,4.0*p,alpha(GOLD,p),float(t)*0.2+j)
 			elif t<36:
@@ -1101,7 +1113,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var rot_h=(dt*0.09 if layer==0 else -dt*0.12)+0.3
 					var hpts=PackedVector2Array()
 					for j in 6:
-						var pt=cen+Vector2(cos(TAU*j/6.0+rot_h)*hr*0.86,maxf(88.0-cen.y,sin(TAU*j/6.0+rot_h)*hr*1.04))
+						var pt=cen+Vector2(cos(TAU*j/6.0+rot_h)*hr*0.86,maxf(top-cen.y,sin(TAU*j/6.0+rot_h)*hr*1.04))
 						hpts.append(pt)
 					for j in 6:
 						draw_line(hpts[j],hpts[(j+2)%6],alpha(GOLD if layer==0 else crimson,fa*0.92),3.4*fa+0.8)
@@ -1114,13 +1126,13 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var ang=TAU*j/6.0+0.52
 					var dv=Vector2.from_angle(ang)
 					var dist=64.0+126.0*e_out
-					var np=cen+Vector2(dv.x*dist*0.92,maxf(92.0-cen.y,dv.y*dist*1.02))
-					var tail=cen+Vector2(dv.x*maxf(28.0,dist-66.0)*0.92,maxf(92.0-cen.y,dv.y*maxf(28.0,dist-66.0)*1.02))
+					var np=cen+Vector2(dv.x*dist*0.92,maxf(top-cen.y,dv.y*dist*1.02))
+					var tail=cen+Vector2(dv.x*maxf(28.0,dist-66.0)*0.92,maxf(top-cen.y,dv.y*maxf(28.0,dist-66.0)*1.02))
 					taper_slash(tail,np,6.5*fa+1.0,alpha(GOLD,fa*0.85))
 					draw_line(tail,np,alpha(crimson,fa*0.9),2.0)
 					art(2,np,62,78,1,ang+PI*0.5,fa)
 				# Golden resonance ring + calligraphy 「钉」
-				ellipse(cen,76.0+112.0*e_out,minf(92.0+120.0*e_out,cen.y-88.0),alpha(GOLD,fa*0.78),4.5*fa+1.0)
+				ellipse(cen,76.0+112.0*e_out,minf(92.0+120.0*e_out,cen.y-top),alpha(GOLD,fa*0.78),4.5*fa+1.0)
 				if dt<16.0:
 					brush(cen.x,ty+72.0,"钉",74,alpha(GOLD,(1.0-dt/16.0)*0.72),1)
 			elif t<64:
@@ -1194,8 +1206,8 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var dv=Vector2.from_angle(ang)
 					var r0=76.0+54.0*e_out+fmod(float(j)*17.0,22.0)
 					var r1=r0+38.0+58.0*fa
-					var p0=cen+Vector2(dv.x*r0*0.86,maxf(88.0-cen.y,dv.y*r0*1.04))
-					var p1=cen+Vector2(dv.x*r1*0.86,maxf(88.0-cen.y,dv.y*r1*1.04))
+					var p0=cen+Vector2(dv.x*r0*0.86,maxf(top-cen.y,dv.y*r0*1.04))
+					var p1=cen+Vector2(dv.x*r1*0.86,maxf(top-cen.y,dv.y*r1*1.04))
 					var sc_s=LIGHT if j%3==0 else (cyan_g if j%3==1 else violet_g)
 					draw_line(p0,p1,alpha(sc_s,fa*0.88),2.2 if j%3==0 else 1.5)
 				# 3 tilted 3D gyroscope Infinity orbital rings expanding majestically around Gojo!
@@ -1209,7 +1221,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 				# Crisp Six-Eyes sparkle glint at outer corners
 				for j in 4:
 					var ang=j*PI*0.5+0.48
-					var gp=cen+Vector2(cos(ang)*108.0,maxf(92.0-cen.y,sin(ang)*138.0))*(0.86+0.26*e_out)
+					var gp=cen+Vector2(cos(ang)*108.0,maxf(top-cen.y,sin(ang)*138.0))*(0.86+0.26*e_out)
 					star_spark(gp,26.0*fa,5.2*fa,alpha(LIGHT if j%2==0 else cyan_g,fa),dt*0.09+j)
 			elif t<64:
 				var dt=float(t-36);var u=dt/28.0;var fk=pow(1.0-u,2.0)
@@ -1248,7 +1260,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 				for ci in show_c:
 					var p0=cen+slash_vecs[ci][0]
 					var p1=cen+slash_vecs[ci][1]
-					p0.y=maxf(90.0,p0.y);p1.y=maxf(90.0,p1.y)
+					p0.y=maxf(top-4.0,p0.y);p1.y=maxf(top-4.0,p1.y)
 					var prog=clampf((float(t)-float(ci)*2.0)/2.5,0.0,1.0)
 					draw_line(p0,p0.lerp(p1,prog),alpha(blood,0.72+0.28*p),1.8)
 					draw_line(p0,p0.lerp(p1,prog),alpha(LIGHT,0.45+0.4*p),0.8)
@@ -1272,7 +1284,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 					var scale_s=0.88+0.34*e_out
 					var p0=cen+slash_vecs[ci][0]*scale_s
 					var p1=cen+slash_vecs[ci][1]*scale_s
-					p0.y=maxf(88.0,p0.y);p1.y=maxf(88.0,p1.y)
+					p0.y=maxf(top-4.0,p0.y);p1.y=maxf(top-4.0,p1.y)
 					taper_slash(p0,p1,(17.0 if ci<2 else 12.0)*fa+1.8,alpha(blood,fa*0.95))
 					taper_slash(p0,p1,(5.5 if ci<2 else 3.8)*fa+0.8,alpha(LIGHT,fa*0.98))
 				# Twin opposing cursed crescent blades (art 5) ripping across the outer flanks!
@@ -1283,7 +1295,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 				# Storm of 24 rising blood-ash embers + calligraphy 「斩」
 				for j in 24:
 					var ex=cen.x+sin(float(j)*2.7+dt*0.14)*(r.size.x*0.58+28.0*e_out)
-					var ey=maxf(88.0,by-fmod(float(j)*37.0+dt*(9.5+float(j%4)*2.5),r.size.y+58.0))
+					var ey=maxf(top,by-fmod(float(j)*37.0+dt*(9.5+float(j%4)*2.5),r.size.y+58.0))
 					draw_circle(Vector2(ex,ey),(2.2+float(j%3)*1.1)*fa,alpha(blood if j%3!=0 else Color("ff7854"),fa*0.92))
 				if dt<16.0:
 					brush(cen.x,ty+72.0,"斩",76,alpha(blood,(1.0-dt/16.0)*0.78),1)
@@ -1292,7 +1304,7 @@ func draw_pick_burst_fx(id,side_idx,r,t):
 				# Cooling faint scarlet cut-scars fading cleanly out
 				for ci in 2:
 					var p0=cen+slash_vecs[ci][0]*1.06;var p1=cen+slash_vecs[ci][1]*1.06
-					p0.y=maxf(90.0,p0.y);p1.y=maxf(90.0,p1.y)
+					p0.y=maxf(top-4.0,p0.y);p1.y=maxf(top-4.0,p1.y)
 					taper_slash(p0,p1,4.0*fk,alpha(blood,fk*0.62))
 				outline(lx-3,ty-3,r.size.x+6,r.size.y+6,alpha(blood,fk*0.76),2.8)
 			# Steady Sukuna menacing rising blood-ash embers & occasional phantom razor glint
