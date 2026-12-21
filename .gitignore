@@ -1,0 +1,10 @@
+# Godot 自动生成的导入缓存
+.godot/
+.import/
+# 本地运行/编辑器缓存
+qa/runtime/
+# 系统与临时文件
+Thumbs.db
+.DS_Store
+*.tmp
+*.log

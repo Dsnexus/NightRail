@@ -1,0 +1,39 @@
+﻿夜轨对决 · 咒潮   V0.3
+将压缩包解压到独立目录，在 Godot 4.5.1 Standard 中导入 NightRail/project.godot，F5 运行。
+Godot 编辑或导出无需安装 Python。Windows 发布需安装 4.5.1 的 x86_64 发布模板，选择 Windows Desktop 导出预设。
+
+NightRail/main.gd  控制按键、界面、动画、命中特效、回合和音频。
+NightRail/duel.gd  固定 60 Hz 的战斗、咒力逻辑、技能及简单 AI。
+NightRail/normals.gd  五套独立普攻表及动画时序。每段按前摇帧、全长、距离、步幅、基础伤害、击退、浮空、视觉提示和动作序列排列。
+NightRail/effects.gdshader  柔化透明特效图集的边缘。
+NightRail/art/lineup.png  用户上传的原始待机图，保留透明通道，未修改。
+NightRail/art/hero0.png 至 hero4.png  依据原图生成的动作图集，锚点见 main.gd。
+NightRail/art/extra0.png 至 extra4.png  每人补充 12 帧跑动、普攻和受击姿势。图集锚点由 main.gd 管理。
+NightRail/art/roster.png  五人立绘、战斗头像和奥义特写。
+NightRail/art/domains.png、arts.png、torii.png  四张背景的图集、招式素材和雨夜神门。
+美术生成记录.txt  内置 imagegen 的素材路径及最终提示词。
+audio.py、maps.py  可选的音乐、特效音及两张旧场景的生成程序，依赖 Pillow、NumPy 和 Windows 黑体。
+
+自动测试请使用单独的 APPDATA。流程测试会改写测试用键位设置。在解压目录下打开 PowerShell 并按本机引擎路径修改首行。
+
+$engine = 'D:\Godot\Godot_v4.5.1-stable_win64_console.exe'
+$env:APPDATA = (New-Item -ItemType Directory -Force -Path './qa/runtime').FullName
+$env:LOCALAPPDATA = $env:APPDATA
+& $engine --headless --path NightRail --import
+foreach ($name in 'tests','flow','meter','hold') {
+  & $engine --headless --path NightRail --script (Resolve-Path "qa/$name.gd").Path --quit-after 5
+}
+& $engine --path NightRail --audio-driver Dummy --script (Resolve-Path qa/screen.gd).Path --quit-after 200
+& $engine --path NightRail --fixed-fps 60 --write-movie "$PWD/qa/demo.avi" --script (Resolve-Path qa/demo.gd).Path --quit-after 1700
+
+qa/demo.gd 使用固定输入，以双方 2 格咒力开局复现演示。原版演示用 FFmpeg 将引擎捕获的 AVI 转为 H.264 与 AAC，去掉开头 0.05 秒。
+
+
+验证范围
+qa/tests.gd    技能、计时、脱身、训练和 25 种人机对局组合
+qa/flow.gd     选人、双人键位、改键保存、暂停、结算、训练切换及纵深判定
+qa/meter.gd    两边五名角色的能量进出，包括延迟、追击、陷阱、复合命中与满格
+qa/hold.gd     普攻前后摇衔接、两次五连、双方出手、边界、距离、受击方抢招和消耗咒力脱身
+
+实战命中时，duel.gd 中的 cast 给一次技一或技二分配共享字典。第一个命中区域用掉回能机会，随后命中不会叠加。即使命中时咒力已满，也不能在同一招后段重新取回一格。
+命中停顿期间保存按键。每段普攻的硬直取 31 帧和到下次命中间隔加 9 帧两者中较大值。伤害按当次连段累计段数衰减，通用伤害系数为 0.85。
